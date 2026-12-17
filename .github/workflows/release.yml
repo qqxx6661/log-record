@@ -32,9 +32,41 @@ jobs:
     needs: check-secrets
     if: ${{ github.event_name == 'push' || !inputs.check_secrets_only }}
     runs-on: ubuntu-latest
+    env:
+      MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+      MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+      MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
     steps:
       - uses: actions/checkout@v4
-      - name: Set up JDK 8
+
+      - name: 校验 tag 与 pom 版本号一致（仅 tag 触发时）
+        if: ${{ github.event_name == 'push' }}
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          echo "tag 版本: $TAG"
+          for m in log-record-core log-record-starter log-record-springboot3-starter; do
+            V=$(python3 -c "
+          import xml.etree.ElementTree as ET, sys
+          ns={'m':'http://maven.apache.org/POM/4.0.0'}
+          root=ET.parse(sys.argv[1]).getroot()
+          v=root.find('m:version',ns)
+          if v is None:
+              v=root.find('m:parent/m:version',ns)
+          print(v.text.strip())
+          " $m/pom.xml)
+            echo "$m pom 版本: $V"
+            if [ "$V" != "$TAG" ]; then echo "版本号不一致: $m 是 $V，tag 是 $TAG"; exit 1; fi
+            case "$V" in *SNAPSHOT*) echo "正式发布不能是 SNAPSHOT 版本"; exit 1;; esac
+          done
+          echo "版本号校验通过"
+
+      - name: 配置 GPG loopback
+        run: |
+          mkdir -p ~/.gnupg
+          echo "allow-loopback-pinentry" >> ~/.gnupg/gpg-agent.conf
+          gpgconf --kill gpg-agent || true
+
+      - name: Set up JDK 8（core / starter）
         uses: actions/setup-java@v4
         with:
           java-version: 8
@@ -44,24 +76,53 @@ jobs:
           server-password: MAVEN_CENTRAL_PASSWORD
           gpg-private-key: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
           gpg-passphrase: MAVEN_GPG_PASSPHRASE
+
+      - name: 先构建验证 core / starter（不发布）
+        run: |
+          mvn -B --no-transfer-progress -f log-record-core/pom.xml verify -DskipTests -Dgpg.skip
+          mvn -B --no-transfer-progress -f log-record-starter/pom.xml verify -DskipTests -Dgpg.skip
+
+      - name: Set up JDK 17（springboot3-starter）
+        uses: actions/setup-java@v4
+        with:
+          java-version: 17
+          distribution: zulu
+          server-id: central
+          server-username: MAVEN_CENTRAL_USERNAME
+          server-password: MAVEN_CENTRAL_PASSWORD
+          gpg-private-key: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
+          gpg-passphrase: MAVEN_GPG_PASSPHRASE
+
+      - name: 先构建验证 springboot3-starter（不发布）
+        run: mvn -B --no-transfer-progress -f log-record-springboot3-starter/pom.xml verify -DskipTests -Dgpg.skip
+
+      - name: Set up JDK 8（发布 core / starter）
+        uses: actions/setup-java@v4
+        with:
+          java-version: 8
+          distribution: zulu
+          server-id: central
+          server-username: MAVEN_CENTRAL_USERNAME
+          server-password: MAVEN_CENTRAL_PASSWORD
+          gpg-private-key: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
+          gpg-passphrase: MAVEN_GPG_PASSPHRASE
+
       - name: 发布 log-record-core
-        working-directory: ./log-record-core
-        run: mvn -B --no-transfer-progress deploy -DskipTests
-        env:
-          MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
-          MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
-          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+        run: mvn -B --no-transfer-progress -f log-record-core/pom.xml deploy -DskipTests -Dgpg.passphrase="$MAVEN_GPG_PASSPHRASE"
+
       - name: 发布 log-record-starter
-        working-directory: ./log-record-starter
-        run: mvn -B --no-transfer-progress deploy -DskipTests
-        env:
-          MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
-          MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
-          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+        run: mvn -B --no-transfer-progress -f log-record-starter/pom.xml deploy -DskipTests -Dgpg.passphrase="$MAVEN_GPG_PASSPHRASE"
+
+      - name: Set up JDK 17（发布 springboot3-starter）
+        uses: actions/setup-java@v4
+        with:
+          java-version: 17
+          distribution: zulu
+          server-id: central
+          server-username: MAVEN_CENTRAL_USERNAME
+          server-password: MAVEN_CENTRAL_PASSWORD
+          gpg-private-key: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
+          gpg-passphrase: MAVEN_GPG_PASSPHRASE
+
       - name: 发布 log-record-springboot3-starter
-        working-directory: ./log-record-springboot3-starter
-        run: mvn -B --no-transfer-progress deploy -DskipTests
-        env:
-          MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
-          MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
-          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+        run: mvn -B --no-transfer-progress -f log-record-springboot3-starter/pom.xml deploy -DskipTests -Dgpg.passphrase="$MAVEN_GPG_PASSPHRASE"
