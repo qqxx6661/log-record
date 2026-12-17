@@ -17,6 +17,8 @@ import org.apache.commons.text.StringSubstitutor;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 
 import java.lang.reflect.Field;
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 
@@ -196,6 +198,10 @@ public class CustomFunctionObjectDiff {
             if (oldValue == null || newValue == null) {
                 return false;
             }
+            // 若均为数字类型：按数值比较，避免BigDecimal值相同但小数位数不同（如0与0.00）被误判为变化
+            if (oldValue instanceof Number && newValue instanceof Number) {
+                return numberValueEquals((Number) oldValue, (Number) newValue);
+            }
             // 全为非null
             boolean isAllPrimitive = isWrapClassOrPrimitive(oldValue.getClass()) && isWrapClassOrPrimitive(newValue.getClass());
             boolean isAllNotPrimitive = !isWrapClassOrPrimitive(oldValue.getClass()) && !isWrapClassOrPrimitive(newValue.getClass());
@@ -236,6 +242,39 @@ public class CustomFunctionObjectDiff {
         } catch (Exception e) {
             throw new LogRecordException("fieldValueEquals error", e);
         }
+    }
+
+    /**
+     * 数字类型按数值比较：统一转为BigDecimal后用compareTo比较，忽略小数位数差异
+     * Double/Float为NaN或无穷大时无法转BigDecimal，回退为equals比较
+     */
+    private static boolean numberValueEquals(Number oldValue, Number newValue) {
+        BigDecimal oldBigDecimal = toBigDecimal(oldValue);
+        BigDecimal newBigDecimal = toBigDecimal(newValue);
+        if (oldBigDecimal == null || newBigDecimal == null) {
+            return oldValue.equals(newValue);
+        }
+        return oldBigDecimal.compareTo(newBigDecimal) == 0;
+    }
+
+    /**
+     * Number转BigDecimal，Double/Float为NaN或无穷大时返回null
+     */
+    private static BigDecimal toBigDecimal(Number value) {
+        if (value instanceof BigDecimal) {
+            return (BigDecimal) value;
+        }
+        if (value instanceof BigInteger) {
+            return new BigDecimal((BigInteger) value);
+        }
+        if (value instanceof Double || value instanceof Float) {
+            double doubleValue = value.doubleValue();
+            if (Double.isNaN(doubleValue) || Double.isInfinite(doubleValue)) {
+                return null;
+            }
+            return BigDecimal.valueOf(doubleValue);
+        }
+        return BigDecimal.valueOf(value.longValue());
     }
 
     /**
