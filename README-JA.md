@@ -389,6 +389,8 @@ LogRecordContext.putVariable("oldFollower", queryOldFollower(request.getOrderId(
 
 内部では `TransmittableThreadLocal` を使用して、メインスレッドのコンテキストを引き継ぎます。
 
+`1.7.3` 以降、Spring プロキシ経由で `@OperationLog` メソッドをネストして呼び出すと、内側では外側の `LogRecordContext.putVariable` で設定した変数を参照できます。内側で変数を上書きしたり例外が発生したりしても、外側の値は元に戻ります。ただし、オブジェクトの参照は共有されます。同一メソッドの繰り返しアノテーションはコンテキストを共有します。
+
 ### カスタム関数
 
 登録するクラスとメソッドの両方に `@LogRecordFunc` を付けます。`value` には任意の別名を指定できます。バージョン 1.6.x 以降では static メソッドだけがサポートされます。
@@ -444,6 +446,8 @@ public Result<Void> createOrder(Request request) {
 
 - `@LogRecordDiffField`：フィールドに付け、`alias` や `ignored = true` を指定します。
 - `@LogRecordDiffObject`：クラスに付け、任意の `alias` を指定します。デフォルトではすべてのフィールドが対象です。
+
+新旧両方の同名フィールドが比較対象である必要があります。両方のフィールドに `@LogRecordDiffField` を付ければ、クラスのアノテーションは不要です。`1.7.3` 以降、表示名には旧フィールドの別名、新フィールドの別名、フィールド名の順で空白でないものを使います。どちらか一方でも `ignored = true` なら比較対象から除外します。
 
 ```java
 @LogRecordDiffObject(alias = "ユーザー")

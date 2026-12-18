@@ -473,6 +473,8 @@ public Response<T> function(Request request) {
 
 Internally, `LogRecordContext` uses `TransmittableThreadLocal` to propagate context from the main thread.
 
+Since `1.7.3`, nested `@OperationLog` calls through Spring proxies inherit variables set via `LogRecordContext.putVariable`. Reassigning a variable in the inner call leaves the outer binding intact, even on exceptions. Both calls still share references to mutable objects. Repeated annotations on the same method share one context.
+
 ### Custom functions
 
 Annotate both the class and the methods to be registered with `@LogRecordFunc`. The annotation's `value` supplies an optional alias. Only static custom methods are supported in version 1.6.x and later.
@@ -535,6 +537,8 @@ Objects of the same or different classes can be compared.
 
 - `@LogRecordDiffField`: annotate a field and optionally set `alias` or `ignored = true`.
 - `@LogRecordDiffObject`: annotate a class and optionally set `alias`. All fields participate by default; set `enableAllFields` to disable that behavior and opt fields in individually.
+
+The field must participate in the comparison on both sides. Annotating both fields with `@LogRecordDiffField` is sufficient without a class annotation. Since `1.7.3`, the log uses the first nonblank alias from the old field, then the new field, falling back to the field name. Setting `ignored = true` on either side still excludes the field.
 
 Annotate a class:
 

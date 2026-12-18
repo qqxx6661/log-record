@@ -4,9 +4,8 @@ import cn.monitor4all.logRecord.bean.LogDTO;
 import cn.monitor4all.logRecord.springboot.LogRecordAutoConfiguration;
 import cn.monitor4all.logRecord.springboot.test.service.OperatorIdGetService;
 import cn.monitor4all.logRecord.springboot.test.service.TestService;
-import cn.monitor4all.logRecord.springboot.test.utils.TestHelper;
+import cn.monitor4all.logRecord.springboot.test.utils.TestLogReceiver;
 import cn.monitor4all.logRecord.springboot.test.bean.TestComplexUser;
-import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,10 +19,10 @@ import java.util.Arrays;
 /**
  * 单元测试
  */
-@Slf4j
 @SpringBootTest
 @ContextConfiguration(classes = {
         LogRecordAutoConfiguration.class,
+        TestLogReceiver.class,
         OperatorIdGetService.class,
         TestService.class,})
 @PropertySource("classpath:testDiffIgnoreNullValue.properties")
@@ -33,12 +32,13 @@ public class OperationLogDiffIgnoreNullValueTest {
     @Autowired
     private TestService testService;
 
+    @Autowired
+    private TestLogReceiver receiver;
+
     @Test
     public void testLogRecordDiffIgnoreNullValue() {
-        TestHelper.addLock("testLogRecordDiffIgnoreNewObjectNullValue");
-        testService.testLogRecordDiffIgnoreNewObjectNullValue(new TestComplexUser(2, null, 20, Arrays.asList("小李四", "大李四"), "后端"));
-        TestHelper.await("testLogRecordDiffIgnoreNewObjectNullValue");
-        LogDTO logDTO = TestHelper.getLogDTO("testLogRecordDiffIgnoreNewObjectNullValue");
+        LogDTO logDTO = receiver.awaitLog("testLogRecordDiffIgnoreNewObjectNullValue",
+                () -> testService.testLogRecordDiffIgnoreNewObjectNullValue(new TestComplexUser(2, null, 20, Arrays.asList("小李四", "大李四"), "后端")));
 
         Assertions.assertEquals(logDTO.getMsg(), "【用户工号】从【1】变成了【2】 【nickNameList】从【[小张三, 大张三]】变成了【[小李四, 大李四]】");
         Assertions.assertEquals(logDTO.getDiffDTOList().get(0).getOldClassName(), "cn.monitor4all.logRecord.springboot.test.bean.TestComplexUser");

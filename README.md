@@ -530,6 +530,8 @@ public Response<T> function(Request request) {
 
 LogRecordContext内部使用TransmittableThreadLocal实现与主线程的ThreadLocal传递。
 
+从 `1.7.3` 起，通过 Spring 代理嵌套调用 `@OperationLog` 方法时，内层可以读取外层通过 `LogRecordContext.putVariable` 写入的变量。内层覆盖同名变量或抛出异常后，外层仍能读取原值。变量按引用传递，如果内层修改了对象本身，外层也能看到修改。同一方法上的重复注解共用上下文。
+
 ### 自定义函数
 
 将`@LogRecordFunc`注解声明在需要注册到`SpEL`的自定义函数上，参与`SpEL`表达式的运算。
@@ -622,6 +624,8 @@ public Result<Void> createOrder(Request request) {
 
 - `@LogRecordDiffField`：在字段上声明`@LogRecordDiffField(alias = "用户工号", ignored = true)`，`alias`别名为可选字段。`ignored`为可选字段，默认为`false`，若为`true`，则该字段不参与`DIFF`。
 - `@LogRecordDiffObject`：在类上可以声明`@LogRecordDiffObject(alias = "用户信息实体")`，`alias`别名为可选字段。默认情况下类中的所有字段都会参与`DIFF`，可通过`enableAllFields`手动关闭；关闭后，该注解只用于获取类别名。
+
+新旧对象的同名字段都要参与比较。两边都只标注 `@LogRecordDiffField` 即可，无需类注解。从 `1.7.3` 起，日志优先显示旧字段的非空别名，其次使用新字段的非空别名，最后使用字段名。任一侧设置 `ignored = true` 仍会跳过该字段。
 
 类对象使用示例：
 

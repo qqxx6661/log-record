@@ -9,31 +9,25 @@ jobs:
   code_coverage:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
-      - name: Set up JDK 1.8
-        uses: actions/setup-java@v3
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
           java-version: 8
           distribution: zulu
-      - name: Cache mvn dependencies
-        uses: actions/cache@v3
-        env:
-          cache-name: mvn-deps
+          cache: maven
+          cache-dependency-path: "log-record-*/pom.xml"
+      - name: Test and install core
+        run: mvn -B -ntp -f log-record-core/pom.xml clean install -Dgpg.skip -DfailIfNoTests=true
+      - name: Verify Spring Boot 1/2 starter
+        run: mvn -B -ntp -f log-record-starter/pom.xml clean verify -Dgpg.skip -DfailIfNoTests=true
+      - uses: actions/setup-java@v5
         with:
-          path: ~/.m2
-          key: ${{ env.cache-name }}-${{ hashFiles('./log-record-starter/pom.xml') }}
-          restore-keys: ${{ env.cache-name }}-
-      - name: Test log-record-core
-        working-directory: ./log-record-core
-        run: mvn -V --no-transfer-progress test -Dgpg.skip
-      - name: Install current version to local repository
-        run: mvn install -DskipTests -Dgpg.skip
-        working-directory: ./log-record-core
-      - name: Test with Maven
-        working-directory: ./log-record-starter
-        run: mvn -V --no-transfer-progress test
+          java-version: 17
+          distribution: zulu
+      - name: Verify Spring Boot 3 starter
+        run: mvn -B -ntp -f log-record-springboot3-starter/pom.xml clean verify -Dgpg.skip -DfailIfNoTests=true
       - name: Upload to Codecov
-        uses: codecov/codecov-action@v3
+        uses: codecov/codecov-action@v5
         with:
-          file: ./target/site/jacoco/jacoco.xml
+          files: ./log-record-core/target/site/jacoco/jacoco.xml,./log-record-starter/target/site/jacoco/jacoco.xml,./log-record-springboot3-starter/target/site/jacoco/jacoco.xml
           flags: unittests

@@ -68,13 +68,7 @@ public class SystemLogAspect implements ApplicationContextAware {
 
     @Around("@annotation(cn.monitor4all.logRecord.annotation.OperationLog) || @annotation(cn.monitor4all.logRecord.annotation.OperationLogs)")
     public Object doAround(ProceedingJoinPoint pjp) throws Throwable {
-        Object result;
         OperationLog[] annotations;
-        List<LogDTO> logDTOList = new ArrayList<>();
-        Map<OperationLog, LogDTO> logDtoMap = new LinkedHashMap<>();
-        StopWatch stopWatch = null;
-        Long executionTime = null;
-
         // 注解解析：若解析失败直接不执行日志切面逻辑
         try {
             Method method = getMethod(pjp);
@@ -82,6 +76,18 @@ public class SystemLogAspect implements ApplicationContextAware {
         } catch (Throwable throwable) {
             return pjp.proceed();
         }
+
+        try (LogRecordContext.Scope ignored = LogRecordContext.openScope()) {
+            return invokeWithLog(pjp, annotations);
+        }
+    }
+
+    private Object invokeWithLog(ProceedingJoinPoint pjp, OperationLog[] annotations) throws Throwable {
+        Object result;
+        List<LogDTO> logDTOList = new ArrayList<>();
+        Map<OperationLog, LogDTO> logDtoMap = new LinkedHashMap<>();
+        StopWatch stopWatch = null;
+        Long executionTime = null;
 
         // 日志切面逻辑
         try {
@@ -178,8 +184,6 @@ public class SystemLogAspect implements ApplicationContextAware {
                 } else {
                     logDTOList.forEach(createLogFunction);
                 }
-                // 清除Context：每次方法执行一次
-                LogRecordContext.clearContext();
             } catch (Throwable throwableFinal) {
                 log.error("OperationLogAspect doAround final error", throwableFinal);
             }
