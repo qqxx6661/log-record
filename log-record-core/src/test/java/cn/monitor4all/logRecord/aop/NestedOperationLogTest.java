@@ -88,6 +88,21 @@ class NestedOperationLogTest {
     }
 
     @Test
+    void onlyNamedUserVariablesAreInheritedFromPreloadedContext() {
+        LogRecordContext.putVariable("requestId", "req-1");
+        LogRecordContext.putVariable(null, "ignored");
+        LogRecordContext.putVariable("_return", "previous result");
+        LogRecordContext.putVariable("_errorMsg", "previous failure");
+
+        service.outer(() -> {
+            assertEquals("req-1", LogRecordContext.getVariable("requestId"));
+            assertNull(LogRecordContext.getVariable("_return"));
+            assertNull(LogRecordContext.getVariable("_errorMsg"));
+        });
+        assertEquals("outer result", logs.get("outer").getExtra());
+    }
+
+    @Test
     void methodArgumentsDoNotReplaceInheritedCustomVariables() {
         LogRecordContext.putVariable("requestId", "original");
         service.withParameter("method argument", () -> service.inner(false));
@@ -111,8 +126,64 @@ class NestedOperationLogTest {
     }
 
     @Test
+    void propagatedExceptionLogsEachFailureAndCleansUpBeforeNextCall() {
+        LogRecordContext.putVariable("requestId", "failed-request");
+        IllegalArgumentException failure = assertThrows(IllegalArgumentException.class,
+                () -> service.outer(() -> service.inner(true)));
+
+        assertEquals("failed", failure.getMessage());
+        for (String type : new String[] {"before", "inner", "outer", "repeated"}) {
+            LogDTO log = logs.get(type);
+            assertFalse(log.getSuccess(), type);
+            assertEquals("failed", log.getException(), type);
+            assertEquals("failed-request", log.getBizId(), type);
+        }
+        assertEquals("child", logs.get("inner").getMsg());
+        assertEquals("parent", logs.get("outer").getMsg());
+        assertEquals("outer", logs.get("outer").getDiffDTOList().get(0).getOldClassAlias());
+        assertNull(LogRecordContext.getVariable("_errorMsg"));
+        assertTrue(LogRecordContext.getDiffDTOList().isEmpty());
+
+        service.inner(false);
+        assertNull(logs.get("before").getBizId());
+        assertNull(logs.get("before").getMsg());
+        assertTrue(logs.get("inner").getSuccess());
+    }
+
+    @Test
+    void removingInheritedVariableDoesNotRestoreItInGrandchildOrEraseParentValue() {
+        service.outer(() -> service.withParameter("middle", () -> {
+            assertEquals("parent", LogRecordContext.getVariable("order"));
+            LogRecordContext.putVariable("order", null);
+            service.inner(false);
+            assertNull(LogRecordContext.getVariable("order"));
+        }));
+        assertNull(logs.get("before").getMsg());
+        assertEquals("parent", logs.get("outer").getMsg());
+    }
+
+    @Test
+    void clearingContextKeepsTheCurrentScopeActiveForFurtherNestedCalls() {
+        LogRecordContext.putVariable("requestId", "cancelled");
+        LogRecordContext.clearContext();
+        service.outer(() -> service.withParameter("middle", () -> {
+            LogRecordContext.clearContext();
+            assertNull(LogRecordContext.getVariable("order"));
+            LogRecordContext.putVariable("order", "replacement");
+            service.inner(false);
+            assertEquals("replacement", LogRecordContext.getVariable("order"));
+        }));
+        assertEquals("replacement", logs.get("before").getMsg());
+        assertEquals("parent", logs.get("outer").getMsg());
+        assertNull(logs.get("outer").getBizId());
+        assertNull(LogRecordContext.getVariable("order"));
+    }
+
+    @Test
     void asyncHandlersSeeTheContextOfTheirOwnInvocation() throws InterruptedException {
         enableAsync();
+        // 复用已启动的工作线程，避免创建线程时继承的变量掩盖传递失败。
+        executor.prestartAllCoreThreads();
         service.outer(() -> service.inner(false));
         executor.shutdown();
         assertTrue(executor.awaitTermination(5, TimeUnit.SECONDS));
