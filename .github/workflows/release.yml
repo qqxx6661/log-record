@@ -8,7 +8,10 @@ on:
       check_secrets_only:
         description: '只检查 Secrets 是否配置，不发布'
         type: boolean
-        default: false
+        default: true
+
+permissions:
+  contents: read
 
 jobs:
   check-secrets:
@@ -32,97 +35,129 @@ jobs:
     needs: check-secrets
     if: ${{ github.event_name == 'push' || !inputs.check_secrets_only }}
     runs-on: ubuntu-latest
-    env:
-      MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
-      MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
-      MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+    timeout-minutes: 45
+    concurrency: release-${{ github.ref }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
-      - name: 校验 tag 与 pom 版本号一致（仅 tag 触发时）
-        if: ${{ github.event_name == 'push' }}
+      - name: 校验版本和 tag
         run: |
-          TAG="${GITHUB_REF_NAME#v}"
-          echo "tag 版本: $TAG"
-          for m in log-record-core log-record-starter log-record-springboot3-starter; do
-            V=$(python3 -c "
-          import xml.etree.ElementTree as ET, sys
-          ns={'m':'http://maven.apache.org/POM/4.0.0'}
-          root=ET.parse(sys.argv[1]).getroot()
-          v=root.find('m:version',ns)
-          if v is None:
-              v=root.find('m:parent/m:version',ns)
-          print(v.text.strip())
-          " $m/pom.xml)
-            echo "$m pom 版本: $V"
-            if [ "$V" != "$TAG" ]; then echo "版本号不一致: $m 是 $V，tag 是 $TAG"; exit 1; fi
-            case "$V" in *SNAPSHOT*) echo "正式发布不能是 SNAPSHOT 版本"; exit 1;; esac
+          python3 - <<'PY'
+          import os, re, sys, xml.etree.ElementTree as ET
+          modules = ['log-record-core', 'log-record-starter', 'log-record-springboot3-starter']
+          versions = [ET.parse(m+'/pom.xml').findtext('{*}version') for m in modules]
+          version = versions[0]
+          if len(set(versions)) != 1 or not re.fullmatch(r'\d+(\.\d+)+', version):
+              sys.exit(f'正式版本号无效或不一致: {versions}')
+          if os.environ['GITHUB_REF'] != 'refs/tags/v' + version:
+              sys.exit(f'请在 v{version} 标签上执行发布')
+          with open(os.environ['GITHUB_ENV'], 'a') as f:
+              print('VERSION=' + version, file=f)
+          PY
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: 8
+          distribution: zulu
+      - name: 测试并安装 core，构建基础 Starter
+        run: |
+          mvn -B -ntp -f log-record-core/pom.xml clean install -Dgpg.skip -DfailIfNoTests=true
+          mvn -B -ntp -f log-record-starter/pom.xml clean verify -Dgpg.skip -DfailIfNoTests=true
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: 17
+          distribution: zulu
+      - name: 构建 Spring Boot 3 Starter
+        run: mvn -B -ntp -f log-record-springboot3-starter/pom.xml clean verify -Dgpg.skip -DfailIfNoTests=true
+
+      - name: 签名并打包三个模块
+        env:
+          MAVEN_GPG_PRIVATE_KEY: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+          GNUPGHOME: ${{ runner.temp }}/release-gpg
+        run: |
+          mkdir -m 700 "$GNUPGHOME"
+          gpg --batch --import <<< "$MAVEN_GPG_PRIVATE_KEY"
+          for module in log-record-core log-record-starter log-record-springboot3-starter; do
+            prefix="$module-$VERSION"
+            dest="$RUNNER_TEMP/bundle/cn/monitor4all/$module/$VERSION"
+            mkdir -p "$dest"
+            cp "$module/pom.xml" "$dest/$prefix.pom"
+            cp "$module/target/$prefix"{,-sources,-javadoc}.jar "$dest/"
+            for file in "$dest"/*.jar "$dest"/*.pom; do
+              gpg --batch --pinentry-mode loopback --passphrase-fd 0 --armor --detach-sign "$file" <<< "$MAVEN_GPG_PASSPHRASE"
+              for hash in md5 sha1 sha256 sha512; do
+                "${hash}sum" "$file" | cut -d' ' -f1 > "$file.$hash"
+              done
+            done
           done
-          echo "版本号校验通过"
+          cd "$RUNNER_TEMP/bundle"
+          zip -qr "$RUNNER_TEMP/central.zip" cn
 
-      - name: 配置 GPG loopback
-        run: |
-          mkdir -p ~/.gnupg
-          echo "allow-loopback-pinentry" >> ~/.gnupg/gpg-agent.conf
-          gpgconf --kill gpg-agent || true
-
-      - name: Set up JDK 8（core / starter）
-        uses: actions/setup-java@v4
+      - uses: actions/upload-artifact@v4
         with:
-          java-version: 8
-          distribution: zulu
-          server-id: central
-          server-username: MAVEN_CENTRAL_USERNAME
-          server-password: MAVEN_CENTRAL_PASSWORD
-          gpg-private-key: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
-          gpg-passphrase: MAVEN_GPG_PASSPHRASE
+          name: signed-maven
+          path: ${{ runner.temp }}/central.zip
+          if-no-files-found: error
+          overwrite: true
 
-      - name: 先构建验证 core / starter（不发布）
+      - name: 一次提交全部模块到 Maven Central 并等待发布
+        env:
+          MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
         run: |
-          mvn -B --no-transfer-progress -f log-record-core/pom.xml verify -DskipTests -Dgpg.skip
-          mvn -B --no-transfer-progress -f log-record-starter/pom.xml verify -DskipTests -Dgpg.skip
+          token=$(printf '%s:%s' "$MAVEN_CENTRAL_USERNAME" "$MAVEN_CENTRAL_PASSWORD" | base64 -w0)
+          echo "::add-mask::$token"
+          api=https://central.sonatype.com/api/v1/publisher
+          central() {
+            curl -fsS --max-time 120 -X POST -H "Authorization: Bearer $token" "$@"
+          }
+          id=$(central -F "bundle=@$RUNNER_TEMP/central.zip" "$api/upload?publishingType=AUTOMATIC&name=log-record-$VERSION")
+          echo "Deployment: $id"
+          for attempt in {1..180}; do
+            result=$(central --retry 3 "$api/status?id=$id")
+            state=$(jq -er '.deploymentState' <<< "$result")
+            echo "$state"
+            case "$state" in
+              PUBLISHED) exit 0 ;;
+              FAILED) jq '.errors' <<< "$result"; exit 1 ;;
+            esac
+            sleep 10
+          done
+          echo "::error::请在 Central Portal 核查 $id 的状态，避免重复提交"
+          exit 1
 
-      - name: Set up JDK 17（springboot3-starter）
-        uses: actions/setup-java@v4
+  github-packages:
+    needs: publish
+    permissions:
+      contents: read
+      packages: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
         with:
           java-version: 17
           distribution: zulu
-          server-id: central
-          server-username: MAVEN_CENTRAL_USERNAME
-          server-password: MAVEN_CENTRAL_PASSWORD
-          gpg-private-key: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
-          gpg-passphrase: MAVEN_GPG_PASSPHRASE
-
-      - name: 先构建验证 springboot3-starter（不发布）
-        run: mvn -B --no-transfer-progress -f log-record-springboot3-starter/pom.xml verify -DskipTests -Dgpg.skip
-
-      - name: Set up JDK 8（发布 core / starter）
-        uses: actions/setup-java@v4
+          server-id: github
+      - uses: actions/download-artifact@v4
         with:
-          java-version: 8
-          distribution: zulu
-          server-id: central
-          server-username: MAVEN_CENTRAL_USERNAME
-          server-password: MAVEN_CENTRAL_PASSWORD
-          gpg-private-key: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
-          gpg-passphrase: MAVEN_GPG_PASSPHRASE
-
-      - name: 发布 log-record-core
-        run: mvn -B --no-transfer-progress -f log-record-core/pom.xml deploy -DskipTests -Dgpg.passphrase="$MAVEN_GPG_PASSPHRASE"
-
-      - name: 发布 log-record-starter
-        run: mvn -B --no-transfer-progress -f log-record-starter/pom.xml deploy -DskipTests -Dgpg.passphrase="$MAVEN_GPG_PASSPHRASE"
-
-      - name: Set up JDK 17（发布 springboot3-starter）
-        uses: actions/setup-java@v4
-        with:
-          java-version: 17
-          distribution: zulu
-          server-id: central
-          server-username: MAVEN_CENTRAL_USERNAME
-          server-password: MAVEN_CENTRAL_PASSWORD
-          gpg-private-key: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
-          gpg-passphrase: MAVEN_GPG_PASSPHRASE
-
-      - name: 发布 log-record-springboot3-starter
-        run: mvn -B --no-transfer-progress -f log-record-springboot3-starter/pom.xml deploy -DskipTests -Dgpg.passphrase="$MAVEN_GPG_PASSPHRASE"
+          name: signed-maven
+      - name: 将同一批签名文件发布到 GitHub Packages
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          unzip -q central.zip
+          version=${GITHUB_REF_NAME#v}
+          for module in log-record-core log-record-starter log-record-springboot3-starter; do
+            prefix="$PWD/cn/monitor4all/$module/$version/$module-$version"
+            # 2.8.2 按 types 保留 .jar.asc 和 .pom.asc 双后缀。
+            mvn -B -ntp org.apache.maven.plugins:maven-deploy-plugin:2.8.2:deploy-file \
+              -DrepositoryId=github -Durl="https://maven.pkg.github.com/$GITHUB_REPOSITORY" \
+              -Dfile="$prefix.jar" -DpomFile="$prefix.pom" \
+              -Dsources="$prefix-sources.jar" -Djavadoc="$prefix-javadoc.jar" \
+              -Dfiles="$prefix.jar.asc,$prefix.pom.asc,$prefix-sources.jar.asc,$prefix-javadoc.jar.asc" \
+              -Dtypes=jar.asc,pom.asc,jar.asc,jar.asc -Dclassifiers=,,sources,javadoc
+          done
