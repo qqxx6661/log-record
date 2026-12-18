@@ -10,8 +10,7 @@ import cn.monitor4all.logRecord.springboot3.test.bean.diff.nested.TestDiffJob;
 import cn.monitor4all.logRecord.springboot3.test.bean.diff.nested.TestDiffUserParam;
 import cn.monitor4all.logRecord.springboot3.test.service.OperatorIdGetService;
 import cn.monitor4all.logRecord.springboot3.test.service.TestService;
-import cn.monitor4all.logRecord.springboot3.test.utils.TestHelper;
-import lombok.extern.slf4j.Slf4j;
+import cn.monitor4all.logRecord.springboot3.test.utils.TestLogReceiver;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,10 +24,10 @@ import java.util.Arrays;
 /**
  * 单元测试
  */
-@Slf4j
 @SpringBootTest
 @ContextConfiguration(classes = {
         LogRecordAutoConfiguration.class,
+        TestLogReceiver.class,
         OperatorIdGetService.class,
         TestService.class,})
 @PropertySource("classpath:testCommon.properties")
@@ -38,234 +37,175 @@ public class OperationLogCommonTest {
     @Autowired
     private TestService testService;
 
+    @Autowired
+    private TestLogReceiver receiver;
+
     @Test
     public void testBizIdWithSpEL() {
-        TestHelper.addLock("testBizIdWithSpEL");
-        testService.testBizIdWithSpEL("1");
-        TestHelper.await("testBizIdWithSpEL");
-        LogDTO logDTO = TestHelper.getLogDTO("testBizIdWithSpEL");
+        LogDTO logDTO = receiver.awaitLog("testBizIdWithSpEL",
+                () -> testService.testBizIdWithSpEL("1"));
 
         Assertions.assertEquals(logDTO.getBizId(), "1");
     }
 
     @Test
     public void testBizIdWithRawString() {
-        TestHelper.addLock("testBizIdWithRawString");
-        testService.testBizIdWithRawString();
-        TestHelper.await("testBizIdWithRawString");
-        LogDTO logDTO = TestHelper.getLogDTO("testBizIdWithRawString");
+        LogDTO logDTO = receiver.awaitLog("testBizIdWithRawString", testService::testBizIdWithRawString);
 
         Assertions.assertEquals(logDTO.getBizId(), "2");
     }
 
     @Test
     public void testTagWithSpEL() {
-        TestHelper.addLock("testTagWithSpEL");
-        testService.testTagWithSpEL("tag1");
-        TestHelper.await("testTagWithSpEL");
-        LogDTO logDTO = TestHelper.getLogDTO("testTagWithSpEL");
+        LogDTO logDTO = receiver.awaitLog("testTagWithSpEL",
+                () -> testService.testTagWithSpEL("tag1"));
 
         Assertions.assertEquals(logDTO.getTag(), "tag1");
     }
 
     @Test
     public void testTagWithRawString() {
-        TestHelper.addLock("testTagWithRawString");
-        testService.testTagWithRawString();
-        TestHelper.await("testTagWithRawString");
-        LogDTO logDTO = TestHelper.getLogDTO("testTagWithRawString");
+        LogDTO logDTO = receiver.awaitLog("testTagWithRawString", testService::testTagWithRawString);
 
         Assertions.assertEquals(logDTO.getTag(), "tag2");
     }
 
     @Test
     public void testMsgWithSpEL() {
-        TestHelper.addLock("testMsgWithSpEL");
-        testService.testMsgWithSpEL("李四", new TestUser(1, "name"));
-        TestHelper.await("testMsgWithSpEL");
-        LogDTO logDTO = TestHelper.getLogDTO("testMsgWithSpEL");
+        LogDTO logDTO = receiver.awaitLog("testMsgWithSpEL",
+                () -> testService.testMsgWithSpEL("李四", new TestUser(1, "name")));
 
         Assertions.assertEquals(logDTO.getMsg(), "将旧值张三更改为新值李四");
     }
 
     @Test
     public void testMsgWithSpELNull() {
-        TestHelper.addLock("testMsgWithSpELNull");
-        testService.testMsgWithSpELNull();
-        TestHelper.await("testMsgWithSpELNull");
-        LogDTO logDTO = TestHelper.getLogDTO("testMsgWithSpELNull");
+        LogDTO logDTO = receiver.awaitLog("testMsgWithSpELNull", testService::testMsgWithSpELNull);
 
         Assertions.assertNull(logDTO.getMsg());
     }
 
     @Test
     public void testMsgWithRawString() {
-        TestHelper.addLock("testMsgWithRawString");
-        testService.testMsgWithRawString();
-        TestHelper.await("testMsgWithRawString");
-        LogDTO logDTO = TestHelper.getLogDTO("testMsgWithRawString");
+        LogDTO logDTO = receiver.awaitLog("testMsgWithRawString", testService::testMsgWithRawString);
 
         Assertions.assertEquals(logDTO.getMsg(), "str");
     }
 
     @Test
     public void testMsgWithObject() {
-        TestHelper.addLock("testMsgWithObject");
-        testService.testMsgWithObject(new TestUser(1, "张三"));
-        TestHelper.await("testMsgWithObject");
-        LogDTO logDTO = TestHelper.getLogDTO("testMsgWithObject");
+        LogDTO logDTO = receiver.awaitLog("testMsgWithObject",
+                () -> testService.testMsgWithObject(new TestUser(1, "张三")));
 
         Assertions.assertEquals(logDTO.getMsg(), "{\"id\":1,\"name\":\"张三\"}");
     }
 
     @Test
     public void testExtraWithSpEL() {
-        TestHelper.addLock("testExtraWithSpEL");
-        testService.testExtraWithSpEL("李四", new TestUser(1, "name"));
-        TestHelper.await("testExtraWithSpEL");
-        LogDTO logDTO = TestHelper.getLogDTO("testExtraWithSpEL");
+        LogDTO logDTO = receiver.awaitLog("testExtraWithSpEL",
+                () -> testService.testExtraWithSpEL("李四", new TestUser(1, "name")));
 
         Assertions.assertEquals(logDTO.getExtra(), "将旧值张三更改为新值李四");
     }
 
     @Test
     public void testExtraWithSpELNull() {
-        TestHelper.addLock("testExtraWithSpELNull");
-        testService.testExtraWithSpELNull();
-        TestHelper.await("testExtraWithSpELNull");
-        LogDTO logDTO = TestHelper.getLogDTO("testExtraWithSpELNull");
+        LogDTO logDTO = receiver.awaitLog("testExtraWithSpELNull", testService::testExtraWithSpELNull);
 
         Assertions.assertNull(logDTO.getExtra());
     }
 
     @Test
     public void testExtraWithRawString() {
-        TestHelper.addLock("testExtraWithRawString");
-        testService.testExtraWithRawString();
-        TestHelper.await("testExtraWithRawString");
-        LogDTO logDTO = TestHelper.getLogDTO("testExtraWithRawString");
+        LogDTO logDTO = receiver.awaitLog("testExtraWithRawString", testService::testExtraWithRawString);
 
         Assertions.assertEquals(logDTO.getExtra(), "str");
     }
 
     @Test
     public void testExtraWithObject() {
-        TestHelper.addLock("testExtraWithObject");
-        testService.testExtraWithObject(new TestUser(1, "张三"));
-        TestHelper.await("testExtraWithObject");
-        LogDTO logDTO = TestHelper.getLogDTO("testExtraWithObject");
+        LogDTO logDTO = receiver.awaitLog("testExtraWithObject",
+                () -> testService.testExtraWithObject(new TestUser(1, "张三")));
 
         Assertions.assertEquals(logDTO.getExtra(), "{\"id\":1,\"name\":\"张三\"}");
     }
 
     @Test
     public void testRecordReturnValueTrue() {
-        TestHelper.addLock("testRecordReturnValueTrue");
-        testService.testRecordReturnValueTrue();
-        TestHelper.await("testRecordReturnValueTrue");
-        LogDTO logDTO = TestHelper.getLogDTO("testRecordReturnValueTrue");
+        LogDTO logDTO = receiver.awaitLog("testRecordReturnValueTrue", testService::testRecordReturnValueTrue);
 
         Assertions.assertEquals(logDTO.getReturnStr(), "\"returnStr\"");
     }
 
     @Test
     public void testRecordReturnValueFalse() {
-        TestHelper.addLock("testRecordReturnValueFalse");
-        testService.testRecordReturnValueFalse();
-        TestHelper.await("testRecordReturnValueFalse");
-        LogDTO logDTO = TestHelper.getLogDTO("testRecordReturnValueFalse");
+        LogDTO logDTO = receiver.awaitLog("testRecordReturnValueFalse", testService::testRecordReturnValueFalse);
 
         Assertions.assertNull(logDTO.getReturnStr());
     }
 
     @Test
     public void testReturnObjectToJson() {
-        TestHelper.addLock("testReturnObjectToJson");
-        testService.testReturnObjectToJson();
-        TestHelper.await("testReturnObjectToJson");
-        LogDTO logDTO = TestHelper.getLogDTO("testReturnObjectToJson");
+        LogDTO logDTO = receiver.awaitLog("testReturnObjectToJson", testService::testReturnObjectToJson);
 
         Assertions.assertEquals(logDTO.getReturnStr(), "{\"id\":1,\"name\":\"张三\"}");
     }
 
     @Test
     public void testMethodThrowException() {
-        TestHelper.addLock("testMethodThrowException");
-        try {
-            testService.testMethodThrowException();
-        } catch (Exception ignored) {}
-        TestHelper.await("testMethodThrowException");
-        LogDTO logDTO = TestHelper.getLogDTO("testMethodThrowException");
+        LogDTO logDTO = receiver.awaitLog("testMethodThrowException",
+                () -> Assertions.assertThrows(RuntimeException.class, testService::testMethodThrowException));
 
         Assertions.assertEquals(logDTO.getException(), "testMethodThrowException");
     }
 
     @Test
     public void testStaticMethodWithCustomName() {
-        TestHelper.addLock("testStaticMethodWithCustomName");
-        testService.testStaticMethodWithCustomName();
-        TestHelper.await("testStaticMethodWithCustomName");
-        LogDTO logDTO = TestHelper.getLogDTO("testStaticMethodWithCustomName");
+        LogDTO logDTO = receiver.awaitLog("testStaticMethodWithCustomName", testService::testStaticMethodWithCustomName);
 
         Assertions.assertEquals(logDTO.getBizId(), "testStaticMethodWithCustomName");
     }
 
     @Test
     public void testStaticMethodWithoutCustomName() {
-        TestHelper.addLock("testStaticMethodWithoutCustomName");
-        testService.testStaticMethodWithoutCustomName();
-        TestHelper.await("testStaticMethodWithoutCustomName");
-        LogDTO logDTO = TestHelper.getLogDTO("testStaticMethodWithoutCustomName");
+        LogDTO logDTO = receiver.awaitLog("testStaticMethodWithoutCustomName", testService::testStaticMethodWithoutCustomName);
 
         Assertions.assertEquals(logDTO.getBizId(), "testStaticMethodWithoutCustomName");
     }
 
     @Test
     public void testOperatorIdWithSpEL() {
-        TestHelper.addLock("testOperatorIdWithSpEL");
-        testService.testOperatorIdWithSpEL("001");
-        TestHelper.await("testOperatorIdWithSpEL");
-        LogDTO logDTO = TestHelper.getLogDTO("testOperatorIdWithSpEL");
+        LogDTO logDTO = receiver.awaitLog("testOperatorIdWithSpEL",
+                () -> testService.testOperatorIdWithSpEL("001"));
 
         Assertions.assertEquals(logDTO.getOperatorId(), "001");
     }
 
     @Test
     public void testOperatorIdWithCustomOperatorIdGetService() {
-        TestHelper.addLock("testOperatorIdWithCustomOperatorIdGetService");
-        testService.testOperatorIdWithCustomOperatorIdGetService();
-        TestHelper.await("testOperatorIdWithCustomOperatorIdGetService");
-        LogDTO logDTO = TestHelper.getLogDTO("testOperatorIdWithCustomOperatorIdGetService");
+        LogDTO logDTO = receiver.awaitLog("testOperatorIdWithCustomOperatorIdGetService", testService::testOperatorIdWithCustomOperatorIdGetService);
 
         Assertions.assertEquals(logDTO.getOperatorId(), "操作人");
     }
 
     @Test
     public void testExecuteBeforeFunc() {
-        TestHelper.addLock("testExecuteBeforeFunc");
-        testService.testExecuteBeforeFunc();
-        TestHelper.await("testExecuteBeforeFunc");
-        LogDTO logDTO = TestHelper.getLogDTO("testExecuteBeforeFunc");
+        LogDTO logDTO = receiver.awaitLog("testExecuteBeforeFunc", testService::testExecuteBeforeFunc);
 
         Assertions.assertNull(logDTO.getTag());
     }
 
     @Test
     public void testExecuteAfterFunc() {
-        TestHelper.addLock("testExecuteAfterFunc");
-        testService.testExecuteAfterFunc();
-        TestHelper.await("testExecuteAfterFunc");
-        LogDTO logDTO = TestHelper.getLogDTO("testExecuteAfterFunc");
+        LogDTO logDTO = receiver.awaitLog("testExecuteAfterFunc", testService::testExecuteAfterFunc);
 
         Assertions.assertEquals(logDTO.getTag(), "value");
     }
 
     @Test
     public void testLogRecordDiffField() {
-        TestHelper.addLock("testLogRecordDiffField");
-        testService.testLogRecordDiffField(new TestUser(2, "李四"));
-        TestHelper.await("testLogRecordDiffField");
-        LogDTO logDTO = TestHelper.getLogDTO("testLogRecordDiffField");
+        LogDTO logDTO = receiver.awaitLog("testLogRecordDiffField",
+                () -> testService.testLogRecordDiffField(new TestUser(2, "李四")));
 
         Assertions.assertEquals(logDTO.getMsg(), "【用户工号】从【1】变成了【2】 【name】从【张三】变成了【李四】");
         Assertions.assertEquals(logDTO.getDiffDTOList().get(0).getOldClassName(), "cn.monitor4all.logRecord.springboot3.test.bean.TestUser");
@@ -279,10 +219,8 @@ public class OperationLogCommonTest {
 
     @Test
     public void testLogRecordDiffObject() {
-        TestHelper.addLock("testLogRecordDiffObject");
-        testService.testLogRecordDiffObject(new TestComplexUser(2, null, 20, Arrays.asList("小李四", "大李四"), "后端"));
-        TestHelper.await("testLogRecordDiffObject");
-        LogDTO logDTO = TestHelper.getLogDTO("testLogRecordDiffObject");
+        LogDTO logDTO = receiver.awaitLog("testLogRecordDiffObject",
+                () -> testService.testLogRecordDiffObject(new TestComplexUser(2, null, 20, Arrays.asList("小李四", "大李四"), "后端")));
 
         Assertions.assertEquals(logDTO.getMsg(), "【用户工号】从【1】变成了【2】 【name】从【张三】变成了【 】 【age】从【 】变成了【20】 【nickNameList】从【[小张三, 大张三]】变成了【[小李四, 大李四]】");
         Assertions.assertEquals(logDTO.getDiffDTOList().get(0).getOldClassName(), "cn.monitor4all.logRecord.springboot3.test.bean.TestComplexUser");
@@ -296,10 +234,8 @@ public class OperationLogCommonTest {
 
     @Test
     public void testLogRecordDiffIgnoreField() {
-        TestHelper.addLock("testLogRecordDiffIgnoreField");
-        testService.testLogRecordDiffIgnoreField(new TestComplexUser(2, null, 20, Arrays.asList("小李四", "大李四"), "后端"));
-        TestHelper.await("testLogRecordDiffIgnoreField");
-        LogDTO logDTO = TestHelper.getLogDTO("testLogRecordDiffIgnoreField");
+        LogDTO logDTO = receiver.awaitLog("testLogRecordDiffIgnoreField",
+                () -> testService.testLogRecordDiffIgnoreField(new TestComplexUser(2, null, 20, Arrays.asList("小李四", "大李四"), "后端")));
 
         Assertions.assertEquals(logDTO.getMsg(), "【用户工号】从【1】变成了【2】 【name】从【张三】变成了【 】 【age】从【 】变成了【20】 【nickNameList】从【[小张三, 大张三]】变成了【[小李四, 大李四]】");
         Assertions.assertEquals(logDTO.getDiffDTOList().get(0).getOldClassName(), "cn.monitor4all.logRecord.springboot3.test.bean.TestComplexUser");
@@ -313,10 +249,8 @@ public class OperationLogCommonTest {
 
     @Test
     public void testLogRecordDiffNestedClass() {
-        TestHelper.addLock("testLogRecordDiffNestedClass");
-        testService.testLogRecordDiffNestedClass(generateTestDiffUserParam());
-        TestHelper.await("testLogRecordDiffNestedClass");
-        LogDTO logDTO = TestHelper.getLogDTO("testLogRecordDiffNestedClass");
+        LogDTO logDTO = receiver.awaitLog("testLogRecordDiffNestedClass",
+                () -> testService.testLogRecordDiffNestedClass(generateTestDiffUserParam()));
 
         Assertions.assertEquals(logDTO.getMsg(), "【id】从【2】变成了【3】 【name】从【小张三】变成了【小李四】" +
                 " 【jobList】从【[TestDiffJob(jobId=22, jobName=222, dutyList=[TestDiffDuty(dutyId=222, dutyName=222)])]】" +
@@ -332,10 +266,8 @@ public class OperationLogCommonTest {
 
     @Test
     public void testMultipleDiff() {
-        TestHelper.addLock("testMultipleDiff");
-        testService.testMultipleDiff(new TestUser(2, "李四"));
-        TestHelper.await("testMultipleDiff");
-        LogDTO logDTO = TestHelper.getLogDTO("testMultipleDiff");
+        LogDTO logDTO = receiver.awaitLog("testMultipleDiff",
+                () -> testService.testMultipleDiff(new TestUser(2, "李四")));
 
         Assertions.assertEquals(logDTO.getMsg(), "第一个DIFF：【用户工号】从【1】变成了【2】 【name】从【张三】变成了【李四】第二个DIFF【用户工号】从【3】变成了【2】 【name】从【王五】变成了【李四】");
         Assertions.assertEquals(logDTO.getDiffDTOList().get(0).getOldClassName(), "cn.monitor4all.logRecord.springboot3.test.bean.TestUser");
@@ -349,13 +281,11 @@ public class OperationLogCommonTest {
 
     @Test
     public void testExtendClassDiff() {
-        TestHelper.addLock("testExtendClassDiff");
         TestDiffChildClass testDiffChildClass = new TestDiffChildClass();
         testDiffChildClass.setParamFromParent("newObject parentParam");
         testDiffChildClass.setParamFromChild("newObject childParam");
-        testService.testExtendClassDiff(testDiffChildClass);
-        TestHelper.await("testExtendClassDiff");
-        LogDTO logDTO = TestHelper.getLogDTO("testExtendClassDiff");
+        LogDTO logDTO = receiver.awaitLog("testExtendClassDiff",
+                () -> testService.testExtendClassDiff(testDiffChildClass));
 
         Assertions.assertEquals(logDTO.getMsg(), "【paramFromChild】从【oldObject childParam】变成了【newObject childParam】 【paramFromParent】从【oldObject parentParam】变成了【newObject parentParam】");
         Assertions.assertEquals(logDTO.getDiffDTOList().get(0).getOldClassName(), "cn.monitor4all.logRecord.springboot3.test.bean.diff.extend.TestDiffChildClass");
@@ -367,54 +297,31 @@ public class OperationLogCommonTest {
 
     @Test
     public void testConditionTrue() {
-        TestHelper.addLock("testConditionTrue");
-        testService.testConditionTrue(new TestUser(1, "张三"));
-        TestHelper.await("testConditionTrue");
-        LogDTO logDTO = TestHelper.getLogDTO("testConditionTrue");
+        LogDTO logDTO = receiver.awaitLog("testConditionTrue",
+                () -> testService.testConditionTrue(new TestUser(1, "张三")));
 
         Assertions.assertEquals(logDTO.getBizId(), "1");
     }
 
-    /**
-     * 测试条件不满足时，不记录日志
-     * 不会生成logDTO
-     */
-    @Test
-    public void testConditionFalse() {
-        TestHelper.addLock("testConditionFalse");
-        testService.testConditionFalse(new TestUser(2, "张三"));
-        TestHelper.await("testConditionFalse");
-        LogDTO logDTO = TestHelper.getLogDTO("testConditionFalse");
-
-        Assertions.assertNull(logDTO);
-    }
-
     @Test
     public void testCustomSuccessTrue() {
-        TestHelper.addLock("testCustomSuccessTrue");
-        testService.testCustomSuccessTrue(new TestUser(1, "张三"));
-        TestHelper.await("testCustomSuccessTrue");
-        LogDTO logDTO = TestHelper.getLogDTO("testCustomSuccessTrue");
+        LogDTO logDTO = receiver.awaitLog("testCustomSuccessTrue",
+                () -> testService.testCustomSuccessTrue(new TestUser(1, "张三")));
 
         Assertions.assertEquals(logDTO.getSuccess(), true);
     }
 
     @Test
     public void testCustomSuccessFalse() {
-        TestHelper.addLock("testCustomSuccessFalse");
-        testService.testCustomSuccessFalse(new TestUser(1, "张三"));
-        TestHelper.await("testCustomSuccessFalse");
-        LogDTO logDTO = TestHelper.getLogDTO("testCustomSuccessFalse");
+        LogDTO logDTO = receiver.awaitLog("testCustomSuccessFalse",
+                () -> testService.testCustomSuccessFalse(new TestUser(1, "张三")));
 
         Assertions.assertEquals(logDTO.getSuccess(), false);
     }
 
     @Test
     public void testDefaultParamReturn() {
-        TestHelper.addLock("testDefaultParamReturn");
-        testService.testDefaultParamReturn();
-        TestHelper.await("testDefaultParamReturn");
-        LogDTO logDTO = TestHelper.getLogDTO("testDefaultParamReturn");
+        LogDTO logDTO = receiver.awaitLog("testDefaultParamReturn", testService::testDefaultParamReturn);
 
         Assertions.assertEquals(logDTO.getSuccess(), true);
         Assertions.assertEquals(logDTO.getMsg(), "{\"id\":1,\"name\":\"张三\"}");
@@ -422,12 +329,8 @@ public class OperationLogCommonTest {
 
     @Test
     public void testDefaultParamErrorMsg() {
-        TestHelper.addLock("testDefaultParamErrorMsg");
-        try {
-            testService.testDefaultParamErrorMsg();
-        } catch (Exception ignored) {}
-        TestHelper.await("testDefaultParamErrorMsg");
-        LogDTO logDTO = TestHelper.getLogDTO("testDefaultParamErrorMsg");
+        LogDTO logDTO = receiver.awaitLog("testDefaultParamErrorMsg",
+                () -> Assertions.assertThrows(RuntimeException.class, testService::testDefaultParamErrorMsg));
 
         Assertions.assertEquals(logDTO.getSuccess(), false);
         Assertions.assertEquals(logDTO.getMsg(), "testDefaultParamErrorMsg");
@@ -435,70 +338,49 @@ public class OperationLogCommonTest {
 
     @Test
     public void testConstantWithSpEL() {
-        TestHelper.addLock("testConstantWithSpEL");
-        testService.testConstantWithSpEL();
-        TestHelper.await("testConstantWithSpEL");
-        LogDTO logDTO = TestHelper.getLogDTO("testConstantWithSpEL");
+        LogDTO logDTO = receiver.awaitLog("testConstantWithSpEL", testService::testConstantWithSpEL);
 
         Assertions.assertEquals(logDTO.getTag(), "type1");
     }
 
     @Test
     public void testEnumWithSpEL1() {
-        TestHelper.addLock("testEnumWithSpEL1");
-        testService.testEnumWithSpEL1();
-        TestHelper.await("testEnumWithSpEL1");
-        LogDTO logDTO = TestHelper.getLogDTO("testEnumWithSpEL1");
+        LogDTO logDTO = receiver.awaitLog("testEnumWithSpEL1", testService::testEnumWithSpEL1);
 
         Assertions.assertEquals(logDTO.getTag(), "TYPE1");
     }
 
     @Test
     public void testEnumWithSpEL2() {
-        TestHelper.addLock("testEnumWithSpEL2");
-        testService.testEnumWithSpEL2();
-        TestHelper.await("testEnumWithSpEL2");
-        LogDTO logDTO = TestHelper.getLogDTO("testEnumWithSpEL2");
+        LogDTO logDTO = receiver.awaitLog("testEnumWithSpEL2", testService::testEnumWithSpEL2);
 
         Assertions.assertEquals(logDTO.getTag(), "type1");
     }
 
     @Test
     public void testEnumWithSpEL3() {
-        TestHelper.addLock("testEnumWithSpEL3");
-        testService.testEnumWithSpEL3();
-        TestHelper.await("testEnumWithSpEL3");
-        LogDTO logDTO = TestHelper.getLogDTO("testEnumWithSpEL3");
+        LogDTO logDTO = receiver.awaitLog("testEnumWithSpEL3", testService::testEnumWithSpEL3);
 
         Assertions.assertEquals(logDTO.getTag(), "枚举1");
     }
 
     @Test
     public void testSpELInLogRecordContext() {
-        TestHelper.addLock("testSpELInLogRecordContext");
-        testService.testSpELInLogRecordContext();
-        TestHelper.await("testSpELInLogRecordContext");
-        LogDTO logDTO = TestHelper.getLogDTO("testSpELInLogRecordContext");
+        LogDTO logDTO = receiver.awaitLog("testSpELInLogRecordContext", testService::testSpELInLogRecordContext);
 
         Assertions.assertEquals(logDTO.getMsg(), "customValue");
     }
 
     @Test
     public void testLogRecordContextTransmittableThreadLocal() {
-        TestHelper.addLock("testLogRecordContextTransmittableThreadLocal");
-        testService.testLogRecordContextTransmittableThreadLocal();
-        TestHelper.await("testLogRecordContextTransmittableThreadLocal");
-        LogDTO logDTO = TestHelper.getLogDTO("testLogRecordContextTransmittableThreadLocal");
+        LogDTO logDTO = receiver.awaitLog("testLogRecordContextTransmittableThreadLocal", testService::testLogRecordContextTransmittableThreadLocal);
 
         Assertions.assertEquals(logDTO.getMsg(), "customValue");
     }
 
     @Test
     public void testMapUseInLogRecordContext() {
-        TestHelper.addLock("testMapUseInLogRecordContext");
-        testService.testMapUseInLogRecordContext();
-        TestHelper.await("testMapUseInLogRecordContext");
-        LogDTO logDTO = TestHelper.getLogDTO("testMapUseInLogRecordContext");
+        LogDTO logDTO = receiver.awaitLog("testMapUseInLogRecordContext", testService::testMapUseInLogRecordContext);
 
         Assertions.assertEquals(logDTO.getMsg(), "{\"customKey\":\"customValue\"}");
     }

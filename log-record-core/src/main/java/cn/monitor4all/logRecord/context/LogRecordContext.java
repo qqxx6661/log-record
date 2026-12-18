@@ -39,13 +39,14 @@ public class LogRecordContext {
         }
     }
 
-    /** 在创建该作用域的线程中，按调用的相反顺序关闭。 */
+    /** 仅供框架内部使用。在创建该作用域的线程中，按调用的相反顺序关闭。 */
     public interface Scope extends AutoCloseable {
         @Override
         void close();
     }
 
     /**
+     * 仅供框架内部的日志切面和手动日志工具使用。
      * 每次方法调用只进入一次，同一方法的重复注解共用上下文。
      * 父层引用保存在调用栈上，异步任务只捕获提交时的当前层。
      *
