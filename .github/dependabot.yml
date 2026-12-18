@@ -1,10 +1,24 @@
 version: 2
 updates:
-- package-ecosystem: maven
-  directories:
-    - "/log-record-core"
-    - "/log-record-starter"
-    - "/log-record-springboot3-starter"
-  schedule:
-    interval: daily
-  open-pull-requests-limit: 10
+  - package-ecosystem: maven
+    directories:
+      - /log-record-core
+      - /log-record-starter
+      - /log-record-springboot3-starter
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 2
+    # Keep framework and other major upgrades subject to explicit compatibility review.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      maven-build:
+        applies-to: version-updates
+        patterns:
+          - "org.apache.maven.plugins:*"
+          - "org.jacoco:*"
+          - "org.sonatype.central:*"
+      maven-libraries:
+        applies-to: version-updates
+        patterns: ["*"]

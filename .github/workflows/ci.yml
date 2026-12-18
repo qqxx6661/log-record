@@ -1,9 +1,12 @@
 name: CI
 
-# workflow_dispatch:
-#   Allows you to run this workflow manually from the Actions tab
-#   https://github.com/marketplace/actions/workflow-dispatch
-on: [ push, pull_request, workflow_dispatch ]
+on:
+  push:
+    # Dependabot branches are already covered by pull_request.
+    branches-ignore: ['dependabot/**']
+    tags: ['**']
+  pull_request:
+  workflow_dispatch:
 
 jobs:
   code_coverage:
