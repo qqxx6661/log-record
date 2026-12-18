@@ -76,7 +76,7 @@
         <dependency>
             <groupId>org.springframework.cloud</groupId>
             <artifactId>spring-cloud-stream</artifactId>
-            <version>3.0.7.RELEASE</version>
+            <version>5.1.0</version>
             <optional>true</optional>
         </dependency>
 
