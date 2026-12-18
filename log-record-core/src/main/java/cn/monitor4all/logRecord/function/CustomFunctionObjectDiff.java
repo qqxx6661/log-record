@@ -113,13 +113,12 @@ public class CustomFunctionObjectDiff {
                     continue;
                 }
 
-                // 通过LogRecordDiffField获取字段别名
-                if (oldFieldLogRecordDiffField != null && newFieldLogRecordDiffField != null) {
-                    String oldFieldAlias = StringUtils.isNotBlank(oldFieldLogRecordDiffField.alias()) ? oldFieldLogRecordDiffField.alias() : null;
-                    String newFieldAlias = StringUtils.isNotBlank(newFieldLogRecordDiffField.alias()) ? newFieldLogRecordDiffField.alias() : null;
-                    oldFieldAliasMap.put(oldField.getName(), oldFieldAlias);
-                    newFieldAliasMap.put(newField.getName(), newFieldAlias);
-                    log.debug("field [{}] has annotation oldField alias [{}] newField alias [{}]", oldField.getName(), oldFieldAlias, newFieldAlias);
+                // 只处理已通过双方过滤条件的字段，分别保留各自声明的别名。
+                if (oldFieldLogRecordDiffField != null && StringUtils.isNotBlank(oldFieldLogRecordDiffField.alias())) {
+                    oldFieldAliasMap.put(oldField.getName(), oldFieldLogRecordDiffField.alias());
+                }
+                if (newFieldLogRecordDiffField != null && StringUtils.isNotBlank(newFieldLogRecordDiffField.alias())) {
+                    newFieldAliasMap.put(newField.getName(), newFieldLogRecordDiffField.alias());
                 }
 
                 // 对比新老字段值
@@ -159,9 +158,9 @@ public class CustomFunctionObjectDiff {
             diffFieldDTO.setOldValue(oldValue);
             diffFieldDTO.setNewValue(newValue);
             diffFieldDTOList.add(diffFieldDTO);
-            // 默认使用旧对象的字段名或别名
+            // 显示名依次取旧别名、新别名、字段名
             Map<String, Object> valuesMap = new HashMap<>(3);
-            valuesMap.put("_fieldName", StringUtils.isNotBlank(oldFieldAlias) ? oldFieldAlias : fieldName);
+            valuesMap.put("_fieldName", StringUtils.defaultIfBlank(oldFieldAlias, StringUtils.defaultIfBlank(newFieldAlias, fieldName)));
             valuesMap.put("_oldValue", oldValue == null ? DEFAULT_DIFF_NULL_TEXT : oldValue.toString());
             valuesMap.put("_newValue", newValue == null ? DEFAULT_DIFF_NULL_TEXT : newValue.toString());
             StringSubstitutor sub = new StringSubstitutor(valuesMap);

@@ -3,6 +3,8 @@ package cn.monitor4all.logRecord.function;
 import cn.monitor4all.logRecord.annotation.LogRecordDiffField;
 import cn.monitor4all.logRecord.annotation.LogRecordDiffObject;
 import cn.monitor4all.logRecord.configuration.LogRecordProperties;
+import cn.monitor4all.logRecord.context.LogRecordContext;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -21,6 +23,11 @@ class CustomFunctionObjectDiffTest {
     static void init() {
         // 初始化DIFF静态配置（消息格式、分隔符等）
         new CustomFunctionObjectDiff(new LogRecordProperties());
+    }
+
+    @AfterEach
+    void clearDiffs() {
+        LogRecordContext.clearDiffDTOList();
     }
 
     @LogRecordDiffObject
