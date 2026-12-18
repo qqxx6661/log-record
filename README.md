@@ -834,6 +834,8 @@ log-record.thread-pool.enabled=true（线程池开关 默认为开启 若关闭�
 return new ThreadPoolExecutor(poolSize, poolSize, 0L, TimeUnit.SECONDS, new LinkedBlockingQueue<>(1024), THREAD_FACTORY, new ThreadPoolExecutor.AbortPolicy());
 ```
 
+从 `1.7.4` 起，Spring 容器关闭时，框架会停止向默认线程池提交任务，已提交的任务可以继续执行。通过 `ThreadPoolProvider` 提供的线程池由应用自行关闭。
+
 此外，还提供了用户传入自定义线程池的方式，用户可自行实现cn.monitor4all.logRecord.thread.ThreadPoolProvider，传入线程池。
 
 示例：
@@ -864,6 +866,8 @@ public class CustomThreadPoolProvider implements ThreadPoolProvider {
 `@OperationLog`注解提供布尔值`recordReturnValue()`用于是否开启记录函数返回值，默认关闭，防止返回值实体过大，造成序列化时性能消耗过多。
 
 ### 非注解方式
+
+请在 Spring 容器就绪后调用 `OperationLogUtil.log`。从 `1.7.4` 起，手动日志使用最近注册的 Spring 容器。没有可用容器时，框架会跳过当前日志并输出警告，后续调用仍可正常工作。
 
 在实际业务场景中，很多时候由于注解的限制，无法很好的使用注解记录日志，此时可以使用纯手动的方式进行日志记录。
 

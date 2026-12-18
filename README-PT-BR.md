@@ -573,6 +573,8 @@ return new ThreadPoolExecutor(
 );
 ```
 
+A partir da versão `1.7.4`, ao fechar o contexto do Spring, o executor padrão deixa de aceitar novas tarefas e permite que as já enviadas terminem. A aplicação é responsável por encerrar os executores fornecidos via `ThreadPoolProvider`.
+
 Para fornecer um executor próprio, implemente `cn.monitor4all.logRecord.thread.ThreadPoolProvider`:
 
 ```java
@@ -596,6 +598,8 @@ public class CustomThreadPoolProvider implements ThreadPoolProvider {
 `@OperationLog.recordReturnValue()` controla se o retorno do método será registrado. A opção é desativada por padrão para evitar o custo de serialização de respostas muito grandes.
 
 ### Logging manual
+
+Chame `OperationLogUtil.log` após a inicialização do Spring. A partir da versão `1.7.4`, o registro manual usa o contexto do Spring registrado mais recentemente. Se não houver contexto disponível, o framework ignora a entrada e emite um aviso. As chamadas seguintes continuam funcionando.
 
 Quando anotações não forem adequadas, use `cn.monitor4all.logRecord.util.OperationLogUtil` para registrar diretamente:
 
