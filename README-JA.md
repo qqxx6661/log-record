@@ -553,6 +553,8 @@ return new ThreadPoolExecutor(
 );
 ```
 
+`1.7.4` 以降では、Spring コンテキストを閉じると、デフォルトのスレッドプールは新しいタスクの受付を停止し、投入済みのタスクは処理を続けます。`ThreadPoolProvider` で提供したスレッドプールはアプリケーション側で終了してください。
+
 独自の Executor を使用する場合は `cn.monitor4all.logRecord.thread.ThreadPoolProvider` を実装します。
 
 ```java
@@ -576,6 +578,8 @@ public class CustomThreadPoolProvider implements ThreadPoolProvider {
 `@OperationLog.recordReturnValue()` は、メソッドの戻り値を記録するかどうかを制御します。大きなオブジェクトのシリアライズによる負荷を避けるため、デフォルトでは無効です。
 
 ### 手動ログ
+
+Spring の準備が完了してから `OperationLogUtil.log` を呼び出してください。`1.7.4` 以降では、最後に登録された Spring コンテキストを使用します。利用可能なコンテキストがない場合は、そのログをスキップして警告を出力します。以降の呼び出しには影響しません。
 
 アノテーションが適さない場合は、`cn.monitor4all.logRecord.util.OperationLogUtil` を使って直接記録できます。
 

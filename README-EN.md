@@ -676,6 +676,8 @@ return new ThreadPoolExecutor(
 );
 ```
 
+Starting with `1.7.4`, closing the Spring context shuts down the default executor and lets submitted tasks finish. Your application owns the lifecycle of executors supplied through `ThreadPoolProvider`.
+
 To provide a custom executor, implement `cn.monitor4all.logRecord.thread.ThreadPoolProvider`:
 
 ```java
@@ -705,6 +707,8 @@ public class CustomThreadPoolProvider implements ThreadPoolProvider {
 `@OperationLog.recordReturnValue()` controls whether the method's return value is recorded. It is disabled by default to avoid the serialization cost of unexpectedly large response objects.
 
 ### Manual logging
+
+Call `OperationLogUtil.log` after Spring is ready. From `1.7.4` onward, manual logging uses the most recently registered Spring context. If no context is available, the framework skips the entry and logs a warning. Later calls can still succeed.
 
 Annotations are not a good fit for every business case. Use `cn.monitor4all.logRecord.util.OperationLogUtil` to record a log directly:
 

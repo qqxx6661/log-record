@@ -1,6 +1,7 @@
 package cn.monitor4all.logRecord.thread;
 
 import cn.monitor4all.logRecord.configuration.LogRecordProperties;
+import com.alibaba.ttl.threadpool.TtlExecutors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.concurrent.CustomizableThreadFactory;
 
@@ -16,7 +17,9 @@ import java.util.concurrent.TimeUnit;
 public class DefaultThreadPoolProvider implements ThreadPoolProvider {
 
     private final LogRecordProperties logRecordProperties;
-    private static final ThreadFactory THREAD_FACTORY = new CustomizableThreadFactory("log-record-");
+    // 每个任务由 TtlRunnable 单独传递上下文，工作线程不应长期保留首次请求的数据。
+    private static final ThreadFactory THREAD_FACTORY = TtlExecutors.getDisableInheritableThreadFactory(
+            new CustomizableThreadFactory("log-record-"));
 
 
     public DefaultThreadPoolProvider(LogRecordProperties logRecordProperties) {
