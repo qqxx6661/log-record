@@ -409,6 +409,8 @@ LogRecordContext.putVariable("oldFollower", queryOldFollower(request.getOrderId(
 
 Internamente, o `LogRecordContext` usa `TransmittableThreadLocal` para propagar o contexto da thread principal.
 
+A partir da versão `1.7.3`, chamadas aninhadas de `@OperationLog` por meio de proxies do Spring herdam as variáveis definidas com `LogRecordContext.putVariable`. Reatribuir uma variável na chamada interna preserva o valor da chamada externa, mesmo em caso de exceção. As referências a objetos mutáveis são compartilhadas. Anotações repetidas no mesmo método compartilham o contexto.
+
 ### Funções personalizadas
 
 Anote tanto a classe quanto seus métodos com `@LogRecordFunc`. O atributo `value` fornece um alias opcional. Desde a versão 1.6.x, apenas métodos estáticos são suportados.
@@ -464,6 +466,8 @@ Objetos da mesma classe ou de classes diferentes podem ser comparados.
 
 - `@LogRecordDiffField`: anote um campo e defina opcionalmente `alias` ou `ignored = true`.
 - `@LogRecordDiffObject`: anote a classe e defina opcionalmente `alias`. Por padrão, todos os campos participam da comparação.
+
+O campo deve participar da comparação nos dois objetos. Basta usar `@LogRecordDiffField` nos dois campos, sem anotar as classes. A partir da versão `1.7.3`, o log usa o primeiro alias não vazio, dando preferência ao campo antigo e depois ao novo. Se ambos estiverem em branco, usa o nome do campo. O campo continua excluído quando qualquer um dos lados define `ignored = true`.
 
 ```java
 @LogRecordDiffObject(alias = "Usuário")

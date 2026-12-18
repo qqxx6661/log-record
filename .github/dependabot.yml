@@ -1,7 +1,10 @@
 version: 2
 updates:
 - package-ecosystem: maven
-  directory: "/"
+  directories:
+    - "/log-record-core"
+    - "/log-record-starter"
+    - "/log-record-springboot3-starter"
   schedule:
     interval: daily
   open-pull-requests-limit: 10
