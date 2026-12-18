@@ -1,8 +1,10 @@
 package cn.monitor4all.logRecord.springboot.test;
 
 
+import cn.monitor4all.logRecord.annotation.OperationLog;
 import cn.monitor4all.logRecord.bean.LogDTO;
 import cn.monitor4all.logRecord.bean.LogRequest;
+import cn.monitor4all.logRecord.context.LogRecordContext;
 import cn.monitor4all.logRecord.springboot.LogRecordAutoConfiguration;
 import cn.monitor4all.logRecord.springboot.test.service.OperatorIdGetService;
 import cn.monitor4all.logRecord.springboot.test.service.TestService;
@@ -11,6 +13,7 @@ import cn.monitor4all.logRecord.util.OperationLogUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.EnableAspectJAutoProxy;
 import org.springframework.context.annotation.PropertySource;
@@ -26,10 +29,33 @@ import java.util.Date;
 @ContextConfiguration(classes = {
         LogRecordAutoConfiguration.class,
         OperatorIdGetService.class,
-        TestService.class,})
+        TestService.class,
+        OperationLogCustomLogTest.OuterService.class})
 @PropertySource("classpath:testCustomLog.properties")
 @EnableAspectJAutoProxy(proxyTargetClass = true)
 public class OperationLogCustomLogTest {
+
+    @Autowired
+    private OuterService outerService;
+
+    @Test
+    public void manualLogAndNestedProxyKeepOuterVariables() {
+        Assertions.assertEquals("outer", outerService.call());
+        Assertions.assertNull(LogRecordContext.getVariable("outerKey"));
+    }
+
+    public static class OuterService {
+        @Autowired
+        private TestService innerService;
+
+        @OperationLog(bizId = "'1'", bizType = "'outer'", msg = "#outerKey")
+        public Object call() {
+            LogRecordContext.putVariable("outerKey", "outer");
+            innerService.testRecordReturnValueTrue();
+            OperationLogUtil.log(LogRequest.builder().bizId("1").bizType("manual").build());
+            return LogRecordContext.getVariable("outerKey");
+        }
+    }
 
     @Test
     public void testBuildLogRequest() {

@@ -25,18 +25,16 @@ public class OperationLogUtil {
      */
     public static void log(LogRequest logRequest) {
 
-        try {
+        try (LogRecordContext.Scope ignored = LogRecordContext.openScope()) {
             LogDTO logDTO = generateLogDTO(logRequest);
             Consumer<LogDTO> createLogFunction = log -> operationLogHandler.createLog(log, logRequest.getExecutionTime());
             if (logRecordThreadPool != null) {
-                    Runnable task = () -> createLogFunction.accept(logDTO);
-                    Runnable ttlRunnable = TtlRunnable.get(task);
-                    logRecordThreadPool.getLogRecordPoolExecutor().execute(ttlRunnable);
+                Runnable task = () -> createLogFunction.accept(logDTO);
+                Runnable ttlRunnable = TtlRunnable.get(task);
+                logRecordThreadPool.getLogRecordPoolExecutor().execute(ttlRunnable);
             } else {
                 operationLogHandler.createLog(logDTO, logRequest.getExecutionTime());
             }
-            // 清除Context：每次方法执行一次
-            LogRecordContext.clearContext();
         } catch (Throwable throwableFinal) {
             log.error("OperationLogAspect send logDTO error", throwableFinal);
         }
